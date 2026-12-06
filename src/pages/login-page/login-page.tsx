@@ -1,9 +1,10 @@
-import { FormEvent, useRef } from 'react';
+import { FormEvent, useMemo, useRef } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { AppRoute, AuthorizationStatus } from '../../const';
+import { AppRoute, AuthorizationStatus, CITIES } from '../../const';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { loginAction } from '../../store/api-actions';
 import { selectAuthorizationStatus } from '../../store/user-process/selectors';
+import { changeCity } from '../../store/app-process/app-process';
 
 function LoginPage(): JSX.Element {
   const loginRef = useRef<HTMLInputElement | null>(null);
@@ -12,6 +13,8 @@ function LoginPage(): JSX.Element {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+
+  const randomCity = useMemo(() => CITIES[Math.floor(Math.random() * CITIES.length)], []);
 
   if (authorizationStatus === AuthorizationStatus.Auth) {
     return <Navigate to={AppRoute.Main} />;
@@ -30,7 +33,8 @@ function LoginPage(): JSX.Element {
           .unwrap()
           .then(() => {
             navigate(AppRoute.Main);
-          });
+          })
+          .catch(() => undefined);
       }
     }
   };
@@ -83,8 +87,12 @@ function LoginPage(): JSX.Element {
           </section>
           <section className="locations locations--login locations--current">
             <div className="locations__item">
-              <Link className="locations__item-link" to={AppRoute.Main}>
-                <span>Amsterdam</span>
+              <Link
+                className="locations__item-link"
+                to={AppRoute.Main}
+                onClick={() => dispatch(changeCity(randomCity))}
+              >
+                <span>{randomCity.name}</span>
               </Link>
             </div>
           </section>

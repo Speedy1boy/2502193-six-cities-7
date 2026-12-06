@@ -20,7 +20,7 @@ function PlaceCardComponent({
   onMouseLeave,
 }: PlaceCardProps): JSX.Element {
   const { id, title, type, price, isFavorite, isPremium, rating, previewImage } = offer;
-  const ratingWidth = `${Math.round(rating) * 20}%`;
+  const ratingWidth = `${Math.min(Math.round(rating), 5) * 20}%`;
   const isFavorites = cardType === 'favorites';
 
   const dispatch = useAppDispatch();

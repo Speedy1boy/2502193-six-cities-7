@@ -8,14 +8,12 @@ import NotFoundPage from '../../pages/not-found-page/not-found-page';
 import PrivateRoute from '../private-route/private-route';
 import Spinner from '../spinner/spinner';
 import { useAppSelector } from '../../hooks';
-import { selectIsOffersDataLoading } from '../../store/offers-data/selectors';
 import { selectAuthorizationStatus } from '../../store/user-process/selectors';
 
 function App(): JSX.Element {
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
-  const isOffersDataLoading = useAppSelector(selectIsOffersDataLoading);
 
-  if (authorizationStatus === AuthorizationStatus.Unknown || isOffersDataLoading) {
+  if (authorizationStatus === AuthorizationStatus.Unknown) {
     return <Spinner />;
   }
 

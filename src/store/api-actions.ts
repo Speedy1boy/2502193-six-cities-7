@@ -1,4 +1,4 @@
-import { AxiosInstance } from 'axios';
+import { AxiosInstance, isAxiosError } from 'axios';
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { AppDispatch, State } from '../types/state';
 import { FullOffer, Offer } from '../types/offer';
@@ -55,21 +55,26 @@ export const fetchOfferAction = createAsyncThunk<
     dispatch: AppDispatch;
     state: State;
     extra: AxiosInstance;
+    rejectValue: number | null;
   }
 >(
   'data/fetchOffer',
-  async (offerId, { extra: api }) => {
-    const [offerResponse, nearbyResponse, reviewsResponse] = await Promise.all([
-      api.get<FullOffer>(`${APIRoute.Offers}/${offerId}`),
-      api.get<Offer[]>(`${APIRoute.Offers}/${offerId}/nearby`),
-      api.get<Review[]>(`${APIRoute.Comments}/${offerId}`),
-    ]);
+  async (offerId, { extra: api, rejectWithValue }) => {
+    try {
+      const [offerResponse, nearbyResponse, reviewsResponse] = await Promise.all([
+        api.get<FullOffer>(`${APIRoute.Offers}/${offerId}`),
+        api.get<Offer[]>(`${APIRoute.Offers}/${offerId}/nearby`),
+        api.get<Review[]>(`${APIRoute.Comments}/${offerId}`),
+      ]);
 
-    return {
-      offer: offerResponse.data,
-      nearbyOffers: nearbyResponse.data,
-      reviews: reviewsResponse.data,
-    };
+      return {
+        offer: offerResponse.data,
+        nearbyOffers: nearbyResponse.data,
+        reviews: reviewsResponse.data,
+      };
+    } catch (error) {
+      return rejectWithValue(isAxiosError(error) ? error.response?.status ?? null : null);
+    }
   },
 );
 

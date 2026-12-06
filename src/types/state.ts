@@ -22,6 +22,7 @@ export type OffersData = {
   reviews: Review[];
   isCurrentOfferLoading: boolean;
   isOfferNotFound: boolean;
+  isOfferLoadingFailed: boolean;
 };
 
 export type State = ReturnType<typeof store.getState>;

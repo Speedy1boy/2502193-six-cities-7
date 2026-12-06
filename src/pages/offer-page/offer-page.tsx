@@ -16,6 +16,7 @@ import {
   selectIsOfferNotFound,
   selectNearbyOffers,
   selectReviews,
+  selectIsOfferLoadingFailed,
 } from '../../store/offers-data/selectors';
 import { selectAuthorizationStatus } from '../../store/user-process/selectors';
 
@@ -30,6 +31,7 @@ function OfferPage(): JSX.Element {
   const isCurrentOfferLoading = useAppSelector(selectIsCurrentOfferLoading);
   const isOfferNotFound = useAppSelector(selectIsOfferNotFound);
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const isOfferLoadingFailed = useAppSelector(selectIsOfferLoadingFailed);
 
   useEffect(() => {
     if (id) {
@@ -55,6 +57,27 @@ function OfferPage(): JSX.Element {
     return <Navigate to={AppRoute.NotFound} />;
   }
 
+  if (isOfferLoadingFailed) {
+    return (
+      <div className="page page--gray page--main">
+        <Header />
+        <main className="page__main page__main--index page__main--index-empty">
+          <div className="cities">
+            <div className="cities__places-container cities__places-container--empty container">
+              <section className="cities__no-places">
+                <div className="cities__status-wrapper tabs__content">
+                  <b className="cities__status">Server is unavailable</b>
+                  <p className="cities__status-description">Please try again later</p>
+                </div>
+              </section>
+              <div className="cities__right-section"></div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   if (isCurrentOfferLoading || !currentOffer || currentOffer.id !== id) {
     return <Spinner />;
   }
@@ -73,7 +96,7 @@ function OfferPage(): JSX.Element {
     );
   };
 
-  const ratingWidth = `${Math.round(currentOffer.rating) * 20}%`;
+  const ratingWidth = `${Math.min(Math.round(currentOffer.rating), 5) * 20}%`;
 
   return (
     <div className="page">
