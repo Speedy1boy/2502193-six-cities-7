@@ -40,3 +40,6 @@ export const selectSortedReviews = createSelector(
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 10)
 );
+
+export const selectIsOfferLoadingFailed = (state: State): boolean =>
+  state[NameSpace.Data].isOfferLoadingFailed;

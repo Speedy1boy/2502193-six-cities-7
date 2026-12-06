@@ -9,7 +9,8 @@ import MainEmpty from '../../components/main-empty/main-empty';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { changeCity } from '../../store/app-process/app-process';
 import { selectCurrentCity } from '../../store/app-process/selectors';
-import { selectCurrentCityOffers } from '../../store/offers-data/selectors';
+import Spinner from '../../components/spinner/spinner';
+import { selectCurrentCityOffers, selectIsOffersDataLoading } from '../../store/offers-data/selectors';
 import { City } from '../../types/offer';
 
 function MainPage(): JSX.Element {
@@ -21,6 +22,8 @@ function MainPage(): JSX.Element {
   const currentOffers = useAppSelector(selectCurrentCityOffers);
 
   const isEmpty = currentOffers.length === 0;
+
+  const isOffersDataLoading = useAppSelector(selectIsOffersDataLoading);
 
   const sortedOffers = useMemo(
     () =>
@@ -53,6 +56,10 @@ function MainPage(): JSX.Element {
   const handleSortChange = useCallback((sort: SortOption) => {
     setCurrentSort(sort);
   }, []);
+
+  if (isOffersDataLoading) {
+    return <Spinner />;
+  }
 
   return (
     <div className="page page--gray page--main">
