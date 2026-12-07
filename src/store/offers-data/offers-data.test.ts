@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NameSpace } from '../../const';
 import { OffersData } from '../../types/state';
 import { makeFakeFullOffer, makeFakeOffer, makeFakeReview, makeFakeState } from '../../utils/mocks';
 import {
@@ -9,14 +10,14 @@ import {
   logoutAction,
   postCommentAction,
 } from '../api-actions';
-import { offersData, setOfferNotFoundStatus } from './offers-data';
-import { NameSpace } from '../../const';
+import { offersData, resetOfferErrors } from './offers-data';
 
 describe('offersData slice', () => {
   const initialState: OffersData = {
     offers: [],
     favoriteOffers: [],
     isOffersDataLoading: false,
+    isOffersLoadingFailed: false,
     currentOffer: null,
     nearbyOffers: [],
     reviews: [],
@@ -37,15 +38,31 @@ describe('offersData slice', () => {
     expect(result).toEqual(initialState);
   });
 
-  it('should set "isOfferNotFound" with "setOfferNotFoundStatus"', () => {
-    const result = offersData.reducer(initialState, setOfferNotFoundStatus(true));
+  it('should reset both offer error flags with "resetOfferErrors"', () => {
+    const state: OffersData = {
+      ...initialState,
+      isOfferNotFound: true,
+      isOfferLoadingFailed: true,
+    };
 
-    expect(result.isOfferNotFound).toBe(true);
+    const result = offersData.reducer(state, resetOfferErrors());
+
+    expect(result.isOfferNotFound).toBe(false);
+    expect(result.isOfferLoadingFailed).toBe(false);
   });
 
   it('should set "isOffersDataLoading" to true with "fetchOffersAction.pending"', () => {
     const result = offersData.reducer(initialState, fetchOffersAction.pending('', undefined));
 
+    expect(result.isOffersDataLoading).toBe(true);
+  });
+
+  it('should reset offers failure flag with "fetchOffersAction.pending"', () => {
+    const state: OffersData = { ...initialState, isOffersLoadingFailed: true };
+
+    const result = offersData.reducer(state, fetchOffersAction.pending('', undefined));
+
+    expect(result.isOffersLoadingFailed).toBe(false);
     expect(result.isOffersDataLoading).toBe(true);
   });
 
@@ -57,15 +74,26 @@ describe('offersData slice', () => {
 
     expect(result.offers).toEqual(offers);
     expect(result.isOffersDataLoading).toBe(false);
+    expect(result.isOffersLoadingFailed).toBe(false);
   });
 
-  it('should reset loading with "fetchOffersAction.rejected"', () => {
+  it('should reset loading and set failure flag with "fetchOffersAction.rejected"', () => {
     const state: OffersData = { ...initialState, isOffersDataLoading: true };
 
     const result = offersData.reducer(state, fetchOffersAction.rejected(null, '', undefined));
 
     expect(result.isOffersDataLoading).toBe(false);
+    expect(result.isOffersLoadingFailed).toBe(true);
     expect(result.offers).toEqual([]);
+  });
+
+  it('should keep already loaded offers with "fetchOffersAction.rejected"', () => {
+    const offers = [makeFakeOffer({ id: '1' })];
+    const state: OffersData = { ...initialState, offers };
+
+    const result = offersData.reducer(state, fetchOffersAction.rejected(null, '', undefined));
+
+    expect(result.offers).toEqual(offers);
   });
 
   it('should save favorite offers with "fetchFavoritesAction.fulfilled"', () => {
@@ -126,37 +154,6 @@ describe('offersData slice', () => {
     expect(result.favoriteOffers[0].id).toBe('2');
   });
 
-  it('should reset favorites with "logoutAction.fulfilled"', () => {
-    const state: OffersData = {
-      ...initialState,
-      favoriteOffers: [makeFakeOffer({ id: '1', isFavorite: true })],
-      nearbyOffers: [makeFakeOffer({ id: '1', isFavorite: true })],
-      currentOffer: makeFakeFullOffer({ id: '1', isFavorite: true }),
-    };
-
-    const result = offersData.reducer(state, logoutAction.fulfilled(undefined, '', undefined));
-
-    expect(result.favoriteOffers).toEqual([]);
-    expect(result.nearbyOffers[0].isFavorite).toBe(false);
-    expect(result.currentOffer?.isFavorite).toBe(false);
-  });
-
-  it('should save offer data with "fetchOfferAction.fulfilled"', () => {
-    const payload = {
-      offer: makeFakeFullOffer({ id: '1' }),
-      nearbyOffers: [makeFakeOffer({ id: '2' }), makeFakeOffer({ id: '3' })],
-      reviews: [makeFakeReview({ id: '10' })],
-    };
-    const state: OffersData = { ...initialState, isCurrentOfferLoading: true };
-
-    const result = offersData.reducer(state, fetchOfferAction.fulfilled(payload, '', '1'));
-
-    expect(result.currentOffer).toEqual(payload.offer);
-    expect(result.nearbyOffers).toEqual(payload.nearbyOffers);
-    expect(result.reviews).toEqual(payload.reviews);
-    expect(result.isCurrentOfferLoading).toBe(false);
-  });
-
   it('should not duplicate an offer in favorites when it is added twice', () => {
     const offer = makeFakeFullOffer({ id: '5', isFavorite: true });
     const initial = makeFakeState({ data: { favoriteOffers: [offer] } })[NameSpace.Data];
@@ -202,12 +199,49 @@ describe('offersData slice', () => {
     expect(result.currentOffer?.isFavorite).toBe(false);
   });
 
-  it('should reset loading flag on fetchOffersAction.rejected', () => {
-    const initial = makeFakeState({ data: { isOffersDataLoading: true } })[NameSpace.Data];
+  it('should reset favorites with "logoutAction.fulfilled"', () => {
+    const state: OffersData = {
+      ...initialState,
+      favoriteOffers: [makeFakeOffer({ id: '1', isFavorite: true })],
+      nearbyOffers: [makeFakeOffer({ id: '1', isFavorite: true })],
+      currentOffer: makeFakeFullOffer({ id: '1', isFavorite: true }),
+    };
 
-    const result = offersData.reducer(initial, fetchOffersAction.rejected(null, '', undefined));
+    const result = offersData.reducer(state, logoutAction.fulfilled(undefined, '', undefined));
 
-    expect(result.isOffersDataLoading).toBe(false);
+    expect(result.favoriteOffers).toEqual([]);
+    expect(result.nearbyOffers[0].isFavorite).toBe(false);
+    expect(result.currentOffer?.isFavorite).toBe(false);
+  });
+
+  it('should reset favorite flags in all offers on logoutAction.fulfilled', () => {
+    const initial = makeFakeState({
+      data: {
+        offers: [makeFakeOffer({ id: '1', isFavorite: true })],
+        favoriteOffers: [makeFakeOffer({ id: '1', isFavorite: true })],
+      },
+    })[NameSpace.Data];
+
+    const result = offersData.reducer(initial, logoutAction.fulfilled(undefined, '', undefined));
+
+    expect(result.offers[0].isFavorite).toBe(false);
+    expect(result.favoriteOffers).toEqual([]);
+  });
+
+  it('should save offer data with "fetchOfferAction.fulfilled"', () => {
+    const payload = {
+      offer: makeFakeFullOffer({ id: '1' }),
+      nearbyOffers: [makeFakeOffer({ id: '2' }), makeFakeOffer({ id: '3' })],
+      reviews: [makeFakeReview({ id: '10' })],
+    };
+    const state: OffersData = { ...initialState, isCurrentOfferLoading: true };
+
+    const result = offersData.reducer(state, fetchOfferAction.fulfilled(payload, '', '1'));
+
+    expect(result.currentOffer).toEqual(payload.offer);
+    expect(result.nearbyOffers).toEqual(payload.nearbyOffers);
+    expect(result.reviews).toEqual(payload.reviews);
+    expect(result.isCurrentOfferLoading).toBe(false);
   });
 
   it('should reset error flags and start loading on fetchOfferAction.pending', () => {
@@ -240,20 +274,6 @@ describe('offersData slice', () => {
     expect(result.isCurrentOfferLoading).toBe(false);
     expect(result.isOfferNotFound).toBe(false);
     expect(result.isOfferLoadingFailed).toBe(true);
-  });
-
-  it('should reset favorite flags in all offers on logoutAction.fulfilled', () => {
-    const initial = makeFakeState({
-      data: {
-        offers: [makeFakeOffer({ id: '1', isFavorite: true })],
-        favoriteOffers: [makeFakeOffer({ id: '1', isFavorite: true })],
-      },
-    })[NameSpace.Data];
-
-    const result = offersData.reducer(initial, logoutAction.fulfilled(undefined, '', undefined));
-
-    expect(result.offers[0].isFavorite).toBe(false);
-    expect(result.favoriteOffers).toEqual([]);
   });
 
   it('should add review with "postCommentAction.fulfilled"', () => {

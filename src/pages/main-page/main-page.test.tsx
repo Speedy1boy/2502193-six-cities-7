@@ -65,6 +65,12 @@ describe('Page: MainPage', () => {
     expect(screen.getAllByRole('article')).toHaveLength(1);
   });
 
+  it('should not add trailing spaces to the main class when offers exist', () => {
+    renderMain({ offers: [makeFakeOffer({ id: '1' })] });
+
+    expect(screen.getByRole('main').className).toBe('page__main page__main--index');
+  });
+
   it('should render empty state when there are no offers in the current city', () => {
     const { container } = renderMain({ offers: [] });
 
@@ -73,11 +79,40 @@ describe('Page: MainPage', () => {
     expect(container.querySelector('.page__main--index-empty')).not.toBeNull();
   });
 
+  it('should render server unavailable message when offers loading failed', () => {
+    const { container } = renderMain({ isOffersLoadingFailed: true });
+
+    expect(screen.getByText('Server is unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Please try again later')).toBeInTheDocument();
+    expect(screen.queryByText('No places to stay available')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('map')).not.toBeInTheDocument();
+    expect(container.querySelector('.page__main--index-empty')).not.toBeNull();
+  });
+
+  it('should keep the cities list visible when offers loading failed', () => {
+    renderMain({ isOffersLoadingFailed: true });
+
+    expect(screen.getByText('Cologne')).toBeInTheDocument();
+  });
+
+  it('should not render server unavailable message when loading did not fail', () => {
+    renderMain({ offers: [makeFakeOffer({ id: '1' })] });
+
+    expect(screen.queryByText('Server is unavailable')).not.toBeInTheDocument();
+  });
+
   it('should render spinner while offers are loading', () => {
     renderMain({ isOffersDataLoading: true });
 
     expect(screen.getByText('Loading offers...')).toBeInTheDocument();
     expect(screen.queryByTestId('map')).not.toBeInTheDocument();
+  });
+
+  it('should render spinner instead of the error while offers are loading again', () => {
+    renderMain({ isOffersDataLoading: true, isOffersLoadingFailed: true });
+
+    expect(screen.getByText('Loading offers...')).toBeInTheDocument();
+    expect(screen.queryByText('Server is unavailable')).not.toBeInTheDocument();
   });
 
   it('should dispatch changeCity with the selected city when a city tab is clicked', () => {

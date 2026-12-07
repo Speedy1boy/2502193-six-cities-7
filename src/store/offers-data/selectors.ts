@@ -13,6 +13,9 @@ export const selectFavoriteOffers = (state: State): Offer[] =>
 export const selectIsOffersDataLoading = (state: State): boolean =>
   state[NameSpace.Data].isOffersDataLoading;
 
+export const selectIsOffersLoadingFailed = (state: State): boolean =>
+  state[NameSpace.Data].isOffersLoadingFailed;
+
 export const selectCurrentOffer = (state: State): FullOffer | null =>
   state[NameSpace.Data].currentOffer;
 
@@ -28,18 +31,10 @@ export const selectIsCurrentOfferLoading = (state: State): boolean =>
 export const selectIsOfferNotFound = (state: State): boolean =>
   state[NameSpace.Data].isOfferNotFound;
 
+export const selectIsOfferLoadingFailed = (state: State): boolean =>
+  state[NameSpace.Data].isOfferLoadingFailed;
+
 export const selectCurrentCityOffers = createSelector(
   [selectOffers, selectCurrentCity],
   (offers, currentCity) => offers.filter((offer) => offer.city.name === currentCity.name)
 );
-
-export const selectSortedReviews = createSelector(
-  [selectReviews],
-  (reviews) =>
-    [...reviews]
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-      .slice(0, 10)
-);
-
-export const selectIsOfferLoadingFailed = (state: State): boolean =>
-  state[NameSpace.Data].isOfferLoadingFailed;
