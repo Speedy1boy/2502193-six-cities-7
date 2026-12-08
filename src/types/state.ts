@@ -17,6 +17,7 @@ export type OffersData = {
   offers: Offer[];
   favoriteOffers: Offer[];
   isOffersDataLoading: boolean;
+  isOffersLoadingFailed: boolean;
   currentOffer: FullOffer | null;
   nearbyOffers: Offer[];
   reviews: Review[];

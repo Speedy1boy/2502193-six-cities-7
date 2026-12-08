@@ -6,19 +6,22 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppRoute, AuthorizationStatus } from '../../const';
 import { createAPI } from '../../services/api';
 import { changeFavoriteStatusAction, fetchOfferAction } from '../../store/api-actions';
+import { resetOfferErrors } from '../../store/offers-data/offers-data';
 import { OffersData } from '../../types/state';
 import {
   createMockStore,
+  extractActionsTypes,
   makeFakeFullOffer,
   makeFakeOffer,
+  makeFakeReview,
   makeFakeState,
   makeFakeUser,
 } from '../../utils/mocks';
 import OfferPage from './offer-page';
 
 vi.mock('../../components/map/map', () => ({
-  default: ({ offers }: { offers: unknown[] }) => (
-    <div data-testid="map" data-offers={offers.length} />
+  default: ({ offers, selectedPoint }: { offers: unknown[]; selectedPoint: string | null }) => (
+    <div data-testid="map" data-offers={offers.length} data-selected={selectedPoint ?? ''} />
   ),
 }));
 
@@ -42,7 +45,7 @@ const renderOffer = ({ data = {}, status = AuthorizationStatus.NoAuth }: Options
     api
   );
 
-  const { container } = render(
+  const { container, unmount } = render(
     <Provider store={store}>
       <MemoryRouter initialEntries={['/offer/1']}>
         <Routes>
@@ -54,7 +57,7 @@ const renderOffer = ({ data = {}, status = AuthorizationStatus.NoAuth }: Options
     </Provider>
   );
 
-  return { container, dispatchedActions };
+  return { container, dispatchedActions, unmount };
 };
 
 describe('OfferPage', () => {
@@ -67,6 +70,14 @@ describe('OfferPage', () => {
     expect(screen.getByText('A quiet cozy and picturesque place')).toBeInTheDocument();
     expect(screen.getByText('Wi-Fi')).toBeInTheDocument();
     expect(screen.getByText('Kitchen')).toBeInTheDocument();
+  });
+
+  it('should render capitalized type of the offer', () => {
+    const { container } = renderOffer({
+      data: { currentOffer: makeFakeFullOffer({ id: '1', type: 'apartment' }) },
+    });
+
+    expect(container.querySelector('.offer__feature--entire')).toHaveTextContent('Apartment');
   });
 
   it('should render spinner when the offer is not loaded yet', () => {
@@ -92,6 +103,8 @@ describe('OfferPage', () => {
     renderOffer({ data: { isOfferLoadingFailed: true } });
 
     expect(screen.getByText('Server is unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Please try again later')).toBeInTheDocument();
+    expect(screen.queryByTestId('map')).not.toBeInTheDocument();
   });
 
   it('should dispatch fetchOfferAction with the route id on mount', () => {
@@ -101,6 +114,14 @@ describe('OfferPage', () => {
       ({ type }) => type === fetchOfferAction.pending.type
     ) as ReturnType<typeof fetchOfferAction.pending>;
     expect(pendingAction.meta.arg).toBe('1');
+  });
+
+  it('should dispatch resetOfferErrors when the page is left', () => {
+    const { dispatchedActions, unmount } = renderOffer();
+
+    unmount();
+
+    expect(extractActionsTypes(dispatchedActions)).toContain(resetOfferErrors.type);
   });
 
   it('should render at most 6 gallery images', () => {
@@ -113,6 +134,102 @@ describe('OfferPage', () => {
     expect(container.querySelectorAll('.offer__image')).toHaveLength(6);
   });
 
+  it('should render premium mark only for premium offers', () => {
+    const { container } = renderOffer({
+      data: { currentOffer: makeFakeFullOffer({ id: '1', isPremium: true }) },
+    });
+
+    expect(container.querySelector('.offer__mark')).not.toBeNull();
+  });
+
+  it('should not render premium mark for regular offers', () => {
+    const { container } = renderOffer({
+      data: { currentOffer: makeFakeFullOffer({ id: '1', isPremium: false }) },
+    });
+
+    expect(container.querySelector('.offer__mark')).toBeNull();
+  });
+
+  it('should render plural forms for bedrooms and adults', () => {
+    const { container } = renderOffer({
+      data: { currentOffer: makeFakeFullOffer({ id: '1', bedrooms: 3, maxAdults: 4 }) },
+    });
+
+    expect(container.querySelector('.offer__feature--bedrooms')).toHaveTextContent('3 Bedrooms');
+    expect(container.querySelector('.offer__feature--adults')).toHaveTextContent('Max 4 adults');
+  });
+
+  it('should render singular forms for bedrooms and adults', () => {
+    const { container } = renderOffer({
+      data: { currentOffer: makeFakeFullOffer({ id: '1', bedrooms: 1, maxAdults: 1 }) },
+    });
+
+    expect(container.querySelector('.offer__feature--bedrooms')).toHaveTextContent('1 Bedroom');
+    expect(container.querySelector('.offer__feature--bedrooms')).not.toHaveTextContent('1 Bedrooms');
+    expect(container.querySelector('.offer__feature--adults')).toHaveTextContent('Max 1 adult');
+    expect(container.querySelector('.offer__feature--adults')).not.toHaveTextContent('Max 1 adults');
+  });
+
+  it('should render the exact rating value without rounding', () => {
+    const { container } = renderOffer({
+      data: { currentOffer: makeFakeFullOffer({ id: '1', rating: 4.8 }) },
+    });
+
+    expect(container.querySelector('.offer__rating-value')).toHaveTextContent('4.8');
+  });
+
+  it.each([
+    [3.1, '60%'],
+    [4.5, '100%'],
+    [4.8, '100%'],
+    [4, '80%'],
+  ])('should render rating %s as stars width %s', (rating, width) => {
+    const { container } = renderOffer({
+      data: { currentOffer: makeFakeFullOffer({ id: '1', rating }) },
+    });
+
+    expect(container.querySelector('.offer__stars span')).toHaveStyle({ width });
+  });
+
+  it('should render pro host with the pro avatar and the pro status', () => {
+    const { container } = renderOffer({
+      data: {
+        currentOffer: makeFakeFullOffer({
+          id: '1',
+          host: { name: 'Angelina', avatarUrl: 'img/avatar-angelina.jpg', isPro: true },
+        }),
+      },
+    });
+
+    expect(container.querySelector('.offer__avatar-wrapper--pro')).not.toBeNull();
+    expect(container.querySelector('.offer__user-status')).toHaveTextContent('Pro');
+  });
+
+  it('should not render pro marks for a regular host', () => {
+    const { container } = renderOffer({
+      data: {
+        currentOffer: makeFakeFullOffer({
+          id: '1',
+          host: { name: 'Angelina', avatarUrl: 'img/avatar-angelina.jpg', isPro: false },
+        }),
+      },
+    });
+
+    expect(container.querySelector('.offer__avatar-wrapper--pro')).toBeNull();
+    expect(container.querySelector('.offer__user-status')).toBeNull();
+  });
+
+  it('should render the total number of reviews but only 10 of them', () => {
+    const reviews = Array.from({ length: 12 }, (_, index) =>
+      makeFakeReview({ id: String(index), date: `2019-05-${String(index + 1).padStart(2, '0')}T12:00:00.000Z` })
+    );
+
+    const { container } = renderOffer({ data: { reviews } });
+
+    expect(container.querySelector('.reviews__amount')).toHaveTextContent('12');
+    expect(container.querySelectorAll('.reviews__item')).toHaveLength(10);
+  });
+
   it('should render at most 3 nearby offers and pass them with the current offer to the map', () => {
     const nearbyOffers = Array.from({ length: 4 }, (_, index) =>
       makeFakeOffer({ id: String(10 + index) })
@@ -122,6 +239,19 @@ describe('OfferPage', () => {
 
     expect(container.querySelectorAll('.near-places__card')).toHaveLength(3);
     expect(screen.getByTestId('map')).toHaveAttribute('data-offers', '4');
+  });
+
+  it('should select the current offer on the map and keep it when nearby cards are hovered', () => {
+    const nearbyOffers = [makeFakeOffer({ id: '10' }), makeFakeOffer({ id: '11' })];
+
+    const { container } = renderOffer({ data: { nearbyOffers } });
+    const [firstNearbyCard] = Array.from(container.querySelectorAll('.near-places__card'));
+
+    expect(screen.getByTestId('map')).toHaveAttribute('data-selected', '1');
+
+    fireEvent.mouseEnter(firstNearbyCard);
+
+    expect(screen.getByTestId('map')).toHaveAttribute('data-selected', '1');
   });
 
   it('should render review form for authorized user', () => {
@@ -162,10 +292,13 @@ describe('OfferPage', () => {
   });
 
   it('should redirect unauthorized user to the login page when bookmark is clicked', () => {
-    renderOffer({ status: AuthorizationStatus.NoAuth });
+    const { dispatchedActions } = renderOffer({ status: AuthorizationStatus.NoAuth });
 
     fireEvent.click(screen.getByRole('button', { name: 'To bookmarks' }));
 
     expect(screen.getByText('Login stub')).toBeInTheDocument();
+    expect(extractActionsTypes(dispatchedActions)).not.toContain(
+      changeFavoriteStatusAction.pending.type
+    );
   });
 });

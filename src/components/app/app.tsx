@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import { AppRoute, AuthorizationStatus } from '../../const';
 import MainPage from '../../pages/main-page/main-page';
 import LoginPage from '../../pages/login-page/login-page';
@@ -46,7 +46,7 @@ function App(): JSX.Element {
         />
         <Route
           path="*"
-          element={<NotFoundPage />}
+          element={<Navigate to={AppRoute.NotFound} replace />}
         />
       </Routes>
     </BrowserRouter>

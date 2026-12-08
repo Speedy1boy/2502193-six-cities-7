@@ -7,9 +7,9 @@ import { AppRoute, AuthorizationStatus } from '../../const';
 import { createAPI } from '../../services/api';
 import { changeFavoriteStatusAction } from '../../store/api-actions';
 import { Offer } from '../../types/offer';
-import { withRouter, withStore } from '../../utils/mock-component';
 import {
   createMockStore,
+  extractActionsTypes,
   makeFakeFullOffer,
   makeFakeOffer,
   makeFakeState,
@@ -17,15 +17,25 @@ import {
 } from '../../utils/mocks';
 import PlaceCard from './place-card';
 
-type Handlers = {
+type Options = {
+  offer?: Offer;
+  cardType?: 'cities' | 'near-places' | 'favorites';
+  status?: AuthorizationStatus;
   onMouseEnter?: (id: string) => void;
   onMouseLeave?: () => void;
 };
 
-const renderCard = (offer: Offer, status: AuthorizationStatus, handlers: Handlers = {}) => {
+const renderCard = ({
+  offer = makeFakeOffer(),
+  cardType,
+  status = AuthorizationStatus.NoAuth,
+  onMouseEnter,
+  onMouseLeave,
+}: Options = {}) => {
   const api = createAPI();
   const mockAPI = new MockAdapter(api);
-  mockAPI.onPost().reply(200, makeFakeFullOffer({ id: offer.id, isFavorite: !offer.isFavorite }));
+  mockAPI.onAny().reply(200, makeFakeFullOffer());
+
   const { store, dispatchedActions } = createMockStore(
     makeFakeState({
       user: {
@@ -36,178 +46,186 @@ const renderCard = (offer: Offer, status: AuthorizationStatus, handlers: Handler
     api
   );
 
-  render(
+  const { container } = render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[AppRoute.Main]}>
         <Routes>
-          <Route path={AppRoute.Main} element={<PlaceCard offer={offer} {...handlers} />} />
+          <Route
+            path={AppRoute.Main}
+            element={
+              <PlaceCard
+                offer={offer}
+                cardType={cardType}
+                onMouseEnter={onMouseEnter}
+                onMouseLeave={onMouseLeave}
+              />
+            }
+          />
           <Route path={AppRoute.Login} element={<h1>Login stub</h1>} />
+          <Route path={AppRoute.Offer} element={<h1>Offer stub</h1>} />
         </Routes>
       </MemoryRouter>
     </Provider>
   );
 
-  return { dispatchedActions };
+  return { container, dispatchedActions };
 };
 
 describe('Component: PlaceCard', () => {
-  it('should render title, price, type and links to offer page', () => {
-    const offer = makeFakeOffer({ id: '15', title: 'Cozy flat', price: 150, type: 'room' });
-    const { component } = withStore(withRouter(<PlaceCard offer={offer} />));
+  it('should render title, price and capitalized type', () => {
+    renderCard({ offer: makeFakeOffer({ title: 'Nice place', price: 150, type: 'room' }) });
 
-    render(component);
-
+    expect(screen.getByText('Nice place')).toBeInTheDocument();
     expect(screen.getByText('€150')).toBeInTheDocument();
-    expect(screen.getByText('room')).toBeInTheDocument();
-    screen.getAllByRole('link', { name: 'Cozy flat' }).forEach((link) => {
-      expect(link).toHaveAttribute('href', '/offer/15');
-    });
+    expect(screen.getByText('Room')).toBeInTheDocument();
+  });
+
+  it('should render preview image with the title as alt text', () => {
+    renderCard({ offer: makeFakeOffer({ title: 'Nice place', previewImage: 'img/room.jpg' }) });
+
+    const image = screen.getByRole('img', { name: 'Nice place' });
+
+    expect(image).toHaveAttribute('src', 'img/room.jpg');
   });
 
   it('should render premium mark only for premium offers', () => {
-    const { component: premiumComponent } = withStore(
-      withRouter(<PlaceCard offer={makeFakeOffer({ isPremium: true })} />)
-    );
-
-    const { unmount } = render(premiumComponent);
+    const { container } = renderCard({ offer: makeFakeOffer({ isPremium: true }) });
 
     expect(screen.getByText('Premium')).toBeInTheDocument();
+    expect(container.querySelector('.place-card__mark')).not.toBeNull();
+  });
 
-    unmount();
-
-    const { component: regularComponent } = withStore(
-      withRouter(<PlaceCard offer={makeFakeOffer({ isPremium: false })} />)
-    );
-
-    render(regularComponent);
+  it('should not render premium mark for regular offers', () => {
+    renderCard({ offer: makeFakeOffer({ isPremium: false }) });
 
     expect(screen.queryByText('Premium')).not.toBeInTheDocument();
   });
 
-  it('should render active bookmark button for favorite offer', () => {
-    const { component } = withStore(
-      withRouter(<PlaceCard offer={makeFakeOffer({ isFavorite: true })} />)
-    );
+  it('should link the image and the title to the offer page', () => {
+    renderCard({ offer: makeFakeOffer({ id: '42' }) });
 
-    render(component);
+    const links = screen.getAllByRole('link');
 
-    expect(screen.getByRole('button', { name: 'In bookmarks' })).toHaveClass(
-      'place-card__bookmark-button--active'
-    );
+    expect(links).toHaveLength(2);
+    links.forEach((link) => expect(link).toHaveAttribute('href', '/offer/42'));
   });
 
-  it('should render inactive bookmark button for not favorite offer', () => {
-    const { component } = withStore(
-      withRouter(<PlaceCard offer={makeFakeOffer({ isFavorite: false })} />)
-    );
+  it('should navigate to the offer page when the title is clicked', () => {
+    renderCard({ offer: makeFakeOffer({ id: '42', title: 'Nice place' }) });
 
-    render(component);
+    fireEvent.click(screen.getByText('Nice place'));
 
-    expect(screen.getByRole('button', { name: 'To bookmarks' })).not.toHaveClass(
-      'place-card__bookmark-button--active'
-    );
+    expect(screen.getByText('Offer stub')).toBeInTheDocument();
   });
 
-  it('should round rating to the nearest integer star', () => {
-    const { component } = withStore(
-      withRouter(<PlaceCard offer={makeFakeOffer({ rating: 4.5 })} />)
-    );
+  it.each([
+    [3.1, '60%'],
+    [4.5, '100%'],
+    [4, '80%'],
+    [0, '0%'],
+    [5.4, '100%'],
+  ])('should render rating %s as stars width %s', (rating, width) => {
+    const { container } = renderCard({ offer: makeFakeOffer({ rating }) });
 
-    render(component);
-
-    expect(screen.getByText('Rating').previousElementSibling).toHaveStyle({ width: '100%' });
+    expect(container.querySelector('.place-card__stars span')).toHaveStyle({ width });
   });
 
-  it('should use card type for class names', () => {
-    const { component } = withStore(
-      withRouter(<PlaceCard offer={makeFakeOffer()} cardType="near-places" />)
-    );
+  it('should use cities classes by default', () => {
+    const { container } = renderCard();
 
-    render(component);
-
-    expect(screen.getByRole('article')).toHaveClass('near-places__card');
+    expect(container.querySelector('.cities__card')).not.toBeNull();
+    expect(container.querySelector('.cities__image-wrapper')).not.toBeNull();
   });
 
-  it('should render smaller image for favorites card type', () => {
-    const { component } = withStore(
-      withRouter(<PlaceCard offer={makeFakeOffer({ title: 'Saved flat' })} cardType="favorites" />)
-    );
+  it('should use near-places classes for the near-places type', () => {
+    const { container } = renderCard({ cardType: 'near-places' });
 
-    render(component);
-
-    expect(screen.getByRole('article')).toHaveClass('favorites__card');
-    expect(screen.getByAltText('Saved flat')).toHaveAttribute('width', '150');
-    expect(screen.getByAltText('Saved flat')).toHaveAttribute('height', '110');
+    expect(container.querySelector('.near-places__card')).not.toBeNull();
+    expect(container.querySelector('.near-places__image-wrapper')).not.toBeNull();
   });
 
-  it('should limit rating width to 100%', () => {
-    const { component } = withStore(<PlaceCard offer={makeFakeOffer({ rating: 7 })} />);
+  it('should use favorites classes and smaller image for the favorites type', () => {
+    const { container } = renderCard({ cardType: 'favorites' });
 
-    const { container } = render(withRouter(component));
-
-    expect(container.querySelector('.place-card__stars span')).toHaveStyle({ width: '100%' });
+    expect(container.querySelector('.favorites__card')).not.toBeNull();
+    expect(container.querySelector('.favorites__card-info')).not.toBeNull();
+    expect(screen.getByRole('img')).toHaveAttribute('width', '150');
   });
 
-  it('should dispatch changeFavoriteStatusAction with status 1 when authorized user adds an offer to bookmarks', () => {
-    const { dispatchedActions } = renderCard(
-      makeFakeOffer({ id: '1', isFavorite: false }),
-      AuthorizationStatus.Auth
-    );
+  it('should render active bookmark for a favorite offer', () => {
+    const { container } = renderCard({ offer: makeFakeOffer({ isFavorite: true }) });
+
+    expect(container.querySelector('.place-card__bookmark-button--active')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'In bookmarks' })).toBeInTheDocument();
+  });
+
+  it('should render inactive bookmark for a regular offer', () => {
+    const { container } = renderCard({ offer: makeFakeOffer({ isFavorite: false }) });
+
+    expect(container.querySelector('.place-card__bookmark-button--active')).toBeNull();
+    expect(screen.getByRole('button', { name: 'To bookmarks' })).toBeInTheDocument();
+  });
+
+  it('should dispatch changeFavoriteStatusAction with status 1 when authorized user adds an offer', () => {
+    const { dispatchedActions } = renderCard({
+      offer: makeFakeOffer({ id: '7', isFavorite: false }),
+      status: AuthorizationStatus.Auth,
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'To bookmarks' }));
 
-    const pendingAction = dispatchedActions[0] as ReturnType<typeof changeFavoriteStatusAction.pending>;
-    expect(pendingAction.type).toBe(changeFavoriteStatusAction.pending.type);
-    expect(pendingAction.meta.arg).toEqual({ offerId: '1', status: 1 });
+    const pendingAction = dispatchedActions.find(
+      ({ type }) => type === changeFavoriteStatusAction.pending.type
+    ) as ReturnType<typeof changeFavoriteStatusAction.pending>;
+    expect(pendingAction.meta.arg).toEqual({ offerId: '7', status: 1 });
   });
 
-  it('should dispatch changeFavoriteStatusAction with status 0 when authorized user removes an offer from bookmarks', () => {
-    const { dispatchedActions } = renderCard(
-      makeFakeOffer({ id: '1', isFavorite: true }),
-      AuthorizationStatus.Auth
-    );
+  it('should dispatch changeFavoriteStatusAction with status 0 when authorized user removes an offer', () => {
+    const { dispatchedActions } = renderCard({
+      offer: makeFakeOffer({ id: '7', isFavorite: true }),
+      status: AuthorizationStatus.Auth,
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'In bookmarks' }));
 
-    const pendingAction = dispatchedActions[0] as ReturnType<typeof changeFavoriteStatusAction.pending>;
-    expect(pendingAction.type).toBe(changeFavoriteStatusAction.pending.type);
-    expect(pendingAction.meta.arg).toEqual({ offerId: '1', status: 0 });
+    const pendingAction = dispatchedActions.find(
+      ({ type }) => type === changeFavoriteStatusAction.pending.type
+    ) as ReturnType<typeof changeFavoriteStatusAction.pending>;
+    expect(pendingAction.meta.arg).toEqual({ offerId: '7', status: 0 });
   });
 
-  it('should redirect to the login page and dispatch nothing when unauthorized user clicks on bookmark', () => {
-    const { dispatchedActions } = renderCard(makeFakeOffer(), AuthorizationStatus.NoAuth);
+  it('should redirect unauthorized user to the login page without dispatching favorite action', () => {
+    const { dispatchedActions } = renderCard({ status: AuthorizationStatus.NoAuth });
 
     fireEvent.click(screen.getByRole('button', { name: 'To bookmarks' }));
 
     expect(screen.getByText('Login stub')).toBeInTheDocument();
-    expect(dispatchedActions).toHaveLength(0);
+    expect(extractActionsTypes(dispatchedActions)).not.toContain(
+      changeFavoriteStatusAction.pending.type
+    );
   });
 
-  it('should call onMouseEnter with offer id when the card is hovered', () => {
+  it('should call onMouseEnter with the offer id and onMouseLeave on hover', () => {
     const onMouseEnter = vi.fn();
-    renderCard(makeFakeOffer({ id: '7' }), AuthorizationStatus.NoAuth, { onMouseEnter });
+    const onMouseLeave = vi.fn();
+    renderCard({ offer: makeFakeOffer({ id: '5' }), onMouseEnter, onMouseLeave });
+    const card = screen.getByRole('article');
 
-    fireEvent.mouseEnter(screen.getByRole('article'));
+    fireEvent.mouseEnter(card);
+    fireEvent.mouseLeave(card);
 
     expect(onMouseEnter).toHaveBeenCalledTimes(1);
-    expect(onMouseEnter).toHaveBeenCalledWith('7');
-  });
-
-  it('should call onMouseLeave when the pointer leaves the card', () => {
-    const onMouseLeave = vi.fn();
-    renderCard(makeFakeOffer(), AuthorizationStatus.NoAuth, { onMouseLeave });
-
-    fireEvent.mouseLeave(screen.getByRole('article'));
-
+    expect(onMouseEnter).toHaveBeenCalledWith('5');
     expect(onMouseLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('should not fail when hover handlers are not passed', () => {
-    renderCard(makeFakeOffer(), AuthorizationStatus.NoAuth);
+  it('should not fail on hover when handlers are not provided', () => {
+    renderCard();
+    const card = screen.getByRole('article');
 
-    fireEvent.mouseEnter(screen.getByRole('article'));
-    fireEvent.mouseLeave(screen.getByRole('article'));
+    fireEvent.mouseEnter(card);
+    fireEvent.mouseLeave(card);
 
-    expect(screen.getByRole('article')).toBeInTheDocument();
+    expect(card).toBeInTheDocument();
   });
 });

@@ -77,6 +77,7 @@ export const makeFakeState = (overrides: StateOverrides = {}): State => ({
     offers: [],
     favoriteOffers: [],
     isOffersDataLoading: false,
+    isOffersLoadingFailed: false,
     currentOffer: null,
     nearbyOffers: [],
     reviews: [],

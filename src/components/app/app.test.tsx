@@ -71,10 +71,11 @@ describe('Application routing', () => {
     expect(screen.getByText('Not found page stub')).toBeInTheDocument();
   });
 
-  it('should render not found page for unknown route', () => {
+  it('should redirect an unknown route to the not found page', () => {
     renderApp('/some/unknown/route', AuthorizationStatus.NoAuth);
 
     expect(screen.getByText('Not found page stub')).toBeInTheDocument();
+    expect(window.location.pathname).toBe(AppRoute.NotFound);
   });
 
   it('should render spinner instead of pages while authorization status is unknown', () => {

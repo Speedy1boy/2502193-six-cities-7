@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice } from '@reduxjs/toolkit';
 import { NameSpace } from '../../const';
 import { OffersData } from '../../types/state';
 import {
@@ -10,11 +10,11 @@ import {
   postCommentAction,
 } from '../api-actions';
 
-
 const initialState: OffersData = {
   offers: [],
   favoriteOffers: [],
   isOffersDataLoading: false,
+  isOffersLoadingFailed: false,
   currentOffer: null,
   nearbyOffers: [],
   reviews: [],
@@ -23,26 +23,29 @@ const initialState: OffersData = {
   isOfferLoadingFailed: false,
 };
 
-
 export const offersData = createSlice({
   name: NameSpace.Data,
   initialState,
   reducers: {
-    setOfferNotFoundStatus: (state, action: PayloadAction<boolean>) => {
-      state.isOfferNotFound = action.payload;
+    resetOfferErrors: (state) => {
+      state.isOfferNotFound = false;
+      state.isOfferLoadingFailed = false;
     },
   },
   extraReducers(builder) {
     builder
       .addCase(fetchOffersAction.pending, (state) => {
         state.isOffersDataLoading = true;
+        state.isOffersLoadingFailed = false;
       })
       .addCase(fetchOffersAction.fulfilled, (state, action) => {
         state.offers = action.payload;
         state.isOffersDataLoading = false;
+        state.isOffersLoadingFailed = false;
       })
       .addCase(fetchOffersAction.rejected, (state) => {
         state.isOffersDataLoading = false;
+        state.isOffersLoadingFailed = true;
       })
       .addCase(fetchFavoritesAction.fulfilled, (state, action) => {
         state.favoriteOffers = action.payload;
@@ -50,23 +53,19 @@ export const offersData = createSlice({
       .addCase(changeFavoriteStatusAction.fulfilled, (state, action) => {
         const updatedOffer = action.payload;
 
-
         const offerIndex = state.offers.findIndex((offer) => offer.id === updatedOffer.id);
         if (offerIndex !== -1) {
           state.offers[offerIndex].isFavorite = updatedOffer.isFavorite;
         }
-
 
         const nearbyIndex = state.nearbyOffers.findIndex((offer) => offer.id === updatedOffer.id);
         if (nearbyIndex !== -1) {
           state.nearbyOffers[nearbyIndex].isFavorite = updatedOffer.isFavorite;
         }
 
-
         if (state.currentOffer && state.currentOffer.id === updatedOffer.id) {
           state.currentOffer.isFavorite = updatedOffer.isFavorite;
         }
-
 
         if (updatedOffer.isFavorite) {
           const isAlreadyAdded = state.favoriteOffers.some((offer) => offer.id === updatedOffer.id);
@@ -113,5 +112,4 @@ export const offersData = createSlice({
   },
 });
 
-
-export const { setOfferNotFoundStatus } = offersData.actions;
+export const { resetOfferErrors } = offersData.actions;

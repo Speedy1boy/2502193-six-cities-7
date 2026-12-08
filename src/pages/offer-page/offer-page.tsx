@@ -7,9 +7,10 @@ import Map from '../../components/map/map';
 import OffersList from '../../components/offers-list/offers-list';
 import Spinner from '../../components/spinner/spinner';
 import Header from '../../components/header/header';
+import ServerError from '../../components/server-error/server-error';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { changeFavoriteStatusAction, fetchOfferAction } from '../../store/api-actions';
-import { setOfferNotFoundStatus } from '../../store/offers-data/offers-data';
+import { resetOfferErrors } from '../../store/offers-data/offers-data';
 import {
   selectCurrentOffer,
   selectIsCurrentOfferLoading,
@@ -19,6 +20,7 @@ import {
   selectIsOfferLoadingFailed,
 } from '../../store/offers-data/selectors';
 import { selectAuthorizationStatus } from '../../store/user-process/selectors';
+import { capitalize } from '../../utils/format';
 
 function OfferPage(): JSX.Element {
   const { id } = useParams<{ id: string }>();
@@ -39,7 +41,7 @@ function OfferPage(): JSX.Element {
     }
 
     return () => {
-      dispatch(setOfferNotFoundStatus(false));
+      dispatch(resetOfferErrors());
     };
   }, [id, dispatch]);
 
@@ -54,7 +56,7 @@ function OfferPage(): JSX.Element {
   );
 
   if (isOfferNotFound) {
-    return <Navigate to={AppRoute.NotFound} />;
+    return <Navigate to={AppRoute.NotFound} replace />;
   }
 
   if (isOfferLoadingFailed) {
@@ -63,15 +65,7 @@ function OfferPage(): JSX.Element {
         <Header />
         <main className="page__main page__main--index page__main--index-empty">
           <div className="cities">
-            <div className="cities__places-container cities__places-container--empty container">
-              <section className="cities__no-places">
-                <div className="cities__status-wrapper tabs__content">
-                  <b className="cities__status">Server is unavailable</b>
-                  <p className="cities__status-description">Please try again later</p>
-                </div>
-              </section>
-              <div className="cities__right-section"></div>
-            </div>
+            <ServerError />
           </div>
         </main>
       </div>
@@ -148,7 +142,7 @@ function OfferPage(): JSX.Element {
               </div>
               <ul className="offer__features">
                 <li className="offer__feature offer__feature--entire">
-                  {currentOffer.type}
+                  {capitalize(currentOffer.type)}
                 </li>
                 <li className="offer__feature offer__feature--bedrooms">
                   {currentOffer.bedrooms} {currentOffer.bedrooms === 1 ? 'Bedroom' : 'Bedrooms'}
