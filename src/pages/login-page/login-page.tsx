@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useRef } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { AppRoute, AuthorizationStatus, CITIES } from '../../const';
+import { AppRoute, AuthorizationStatus, CITIES, PASSWORD_PATTERN } from '../../const';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { loginAction } from '../../store/api-actions';
 import { selectAuthorizationStatus } from '../../store/user-process/selectors';
@@ -9,24 +9,22 @@ import { changeCity } from '../../store/app-process/app-process';
 function LoginPage(): JSX.Element {
   const loginRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
-
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
-
   const randomCity = useMemo(() => CITIES[Math.floor(Math.random() * CITIES.length)], []);
 
   if (authorizationStatus === AuthorizationStatus.Auth) {
     return <Navigate to={AppRoute.Main} />;
   }
 
-  const handleSubmit = (evt: FormEvent<HTMLFormElement>) => {
+  const handleLoginFormSubmit = (evt: FormEvent<HTMLFormElement>) => {
     evt.preventDefault();
 
     if (loginRef.current !== null && passwordRef.current !== null) {
       const email = loginRef.current.value.trim();
       const password = passwordRef.current.value.trim();
-      const isPasswordValid = /^(?=.*[a-zA-Z])(?=.*\d).+$/.test(password);
+      const isPasswordValid = PASSWORD_PATTERN.test(password);
 
       if (email && isPasswordValid) {
         dispatch(loginAction({ email, password }))
@@ -37,6 +35,10 @@ function LoginPage(): JSX.Element {
           .catch(() => undefined);
       }
     }
+  };
+
+  const handleRandomCityClick = () => {
+    dispatch(changeCity(randomCity));
   };
 
   return (
@@ -57,7 +59,7 @@ function LoginPage(): JSX.Element {
         <div className="page__login-container container">
           <section className="login">
             <h1 className="login__title">Sign in</h1>
-            <form className="login__form form" action="#" method="post" onSubmit={handleSubmit}>
+            <form className="login__form form" action="#" method="post" onSubmit={handleLoginFormSubmit}>
               <div className="login__input-wrapper form__input-wrapper">
                 <label className="visually-hidden">E-mail</label>
                 <input
@@ -77,7 +79,7 @@ function LoginPage(): JSX.Element {
                   type="password"
                   name="password"
                   placeholder="Password"
-                  pattern="^(?=.*[a-zA-Z])(?=.*\d).+$"
+                  pattern={PASSWORD_PATTERN.source}
                   title="Password must contain at least one letter and one number"
                   required
                 />
@@ -90,7 +92,7 @@ function LoginPage(): JSX.Element {
               <Link
                 className="locations__item-link"
                 to={AppRoute.Main}
-                onClick={() => dispatch(changeCity(randomCity))}
+                onClick={handleRandomCityClick}
               >
                 <span>{randomCity.name}</span>
               </Link>

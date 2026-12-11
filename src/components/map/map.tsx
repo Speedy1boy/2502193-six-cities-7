@@ -1,5 +1,6 @@
 import { useRef, useEffect, memo } from 'react';
 import { Icon, Marker, layerGroup } from 'leaflet';
+import { MarkerIconUrl, MarkerSize } from '../../const';
 import useMap from '../../hooks/use-map';
 import { City, Offer } from '../../types/offer';
 import 'leaflet/dist/leaflet.css';
@@ -11,17 +12,15 @@ type MapProps = {
   className?: string;
 };
 
-const defaultCustomIcon = new Icon({
-  iconUrl: 'img/pin.svg',
-  iconSize: [27, 39],
-  iconAnchor: [13.5, 39],
-});
+const createIcon = (iconUrl: string): Icon =>
+  new Icon({
+    iconUrl,
+    iconSize: [MarkerSize.Width, MarkerSize.Height],
+    iconAnchor: [MarkerSize.Width / 2, MarkerSize.Height],
+  });
 
-const currentCustomIcon = new Icon({
-  iconUrl: 'img/pin-active.svg',
-  iconSize: [27, 39],
-  iconAnchor: [13.5, 39],
-});
+const defaultCustomIcon = createIcon(MarkerIconUrl.Default);
+const currentCustomIcon = createIcon(MarkerIconUrl.Current);
 
 function MapComponent({
   city,
@@ -41,6 +40,7 @@ function MapComponent({
   useEffect(() => {
     if (map) {
       const markerLayer = layerGroup().addTo(map);
+
       offers.forEach((offer) => {
         const marker = new Marker({
           lat: offer.location.latitude,

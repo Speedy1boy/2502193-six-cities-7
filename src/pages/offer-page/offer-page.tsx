@@ -1,6 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { AppRoute, AuthorizationStatus } from '../../const';
+import {
+  AppRoute,
+  AuthorizationStatus,
+  CardType,
+  FavoriteStatus,
+  Limit,
+} from '../../const';
 import ReviewForm from '../../components/review-form/review-form';
 import ReviewsList from '../../components/reviews-list/reviews-list';
 import Map from '../../components/map/map';
@@ -20,7 +26,7 @@ import {
   selectIsOfferLoadingFailed,
 } from '../../store/offers-data/selectors';
 import { selectAuthorizationStatus } from '../../store/user-process/selectors';
-import { capitalize } from '../../utils/format';
+import { capitalize, getRatingWidth } from '../../utils/format';
 
 function OfferPage(): JSX.Element {
   const { id } = useParams<{ id: string }>();
@@ -46,7 +52,7 @@ function OfferPage(): JSX.Element {
   }, [id, dispatch]);
 
   const displayedNearbyOffers = useMemo(
-    () => nearbyOffers.slice(0, 3),
+    () => nearbyOffers.slice(0, Limit.NearbyOffers),
     [nearbyOffers]
   );
 
@@ -85,22 +91,21 @@ function OfferPage(): JSX.Element {
     dispatch(
       changeFavoriteStatusAction({
         offerId: currentOffer.id,
-        status: currentOffer.isFavorite ? 0 : 1,
+        status: currentOffer.isFavorite ? FavoriteStatus.Removed : FavoriteStatus.Added,
       })
     );
   };
 
-  const ratingWidth = `${Math.min(Math.round(currentOffer.rating), 5) * 20}%`;
+  const ratingWidth = getRatingWidth(currentOffer.rating);
 
   return (
     <div className="page">
       <Header />
-
       <main className="page__main page__main--offer">
         <section className="offer">
           <div className="offer__gallery-container container">
             <div className="offer__gallery">
-              {currentOffer.images.slice(0, 6).map((image) => (
+              {currentOffer.images.slice(0, Limit.OfferImages).map((image) => (
                 <div key={image} className="offer__image-wrapper">
                   <img className="offer__image" src={image} alt={currentOffer.title} />
                 </div>
@@ -216,7 +221,7 @@ function OfferPage(): JSX.Element {
             <h2 className="near-places__title">Other places in the neighbourhood</h2>
             <OffersList
               offers={displayedNearbyOffers}
-              cardType="near-places"
+              cardType={CardType.NearPlaces}
             />
           </section>
         </div>

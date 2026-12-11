@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { AppRoute } from '../../const';
+import { AppRoute, CardType } from '../../const';
 import PlaceCard from '../../components/place-card/place-card';
 import Header from '../../components/header/header';
 import { useAppDispatch, useAppSelector } from '../../hooks';
@@ -18,13 +18,13 @@ function FavoritesPage(): JSX.Element {
 
   const isEmpty = favoriteOffers.length === 0;
 
-  const offersByCity = favoriteOffers.reduce<Record<string, Offer[]>>((acc, offer) => {
+  const offersByCity = favoriteOffers.reduce<Record<string, Offer[]>>((groupedOffers, offer) => {
     const cityName = offer.city.name;
-    if (!acc[cityName]) {
-      acc[cityName] = [];
+    if (!groupedOffers[cityName]) {
+      groupedOffers[cityName] = [];
     }
-    acc[cityName].push(offer);
-    return acc;
+    groupedOffers[cityName].push(offer);
+    return groupedOffers;
   }, {});
 
   return (
@@ -61,7 +61,7 @@ function FavoritesPage(): JSX.Element {
                         <PlaceCard
                           key={offer.id}
                           offer={offer}
-                          cardType="favorites"
+                          cardType={CardType.Favorites}
                         />
                       ))}
                     </div>

@@ -1,4 +1,6 @@
+import { DATE_LOCALE } from '../../const';
 import { Review } from '../../types/review';
+import { getRatingWidth } from '../../utils/format';
 
 type ReviewItemProps = {
   review: Review;
@@ -6,8 +8,7 @@ type ReviewItemProps = {
 
 function ReviewItem({ review }: ReviewItemProps): JSX.Element {
   const dateForMachine = new Date(review.date).toISOString().split('T')[0];
-
-  const dateForHuman = new Date(review.date).toLocaleDateString('en-US', {
+  const dateForHuman = new Date(review.date).toLocaleDateString(DATE_LOCALE, {
     month: 'long',
     year: 'numeric'
   });
@@ -23,7 +24,7 @@ function ReviewItem({ review }: ReviewItemProps): JSX.Element {
       <div className="reviews__info">
         <div className="reviews__rating rating">
           <div className="reviews__stars rating__stars">
-            <span style={{ width: `${Math.round(review.rating) * 20}%` }}></span>
+            <span style={{ width: getRatingWidth(review.rating) }}></span>
             <span className="visually-hidden">Rating</span>
           </div>
         </div>
