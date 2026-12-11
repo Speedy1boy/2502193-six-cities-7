@@ -1,9 +1,17 @@
 import { useState, ChangeEvent, FormEvent, Fragment } from 'react';
+import { ReviewLength } from '../../const';
 import { useAppDispatch } from '../../hooks';
 import { postCommentAction } from '../../store/api-actions';
 
 type ReviewFormProps = {
   offerId: string;
+};
+
+const NO_RATING = 0;
+
+const INITIAL_FORM_DATA = {
+  rating: NO_RATING,
+  review: '',
 };
 
 const RATING_STARS = [
@@ -15,13 +23,9 @@ const RATING_STARS = [
 ];
 
 function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
-  const [formData, setFormData] = useState({
-    rating: 0,
-    review: '',
-  });
+  const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-
   const dispatch = useAppDispatch();
 
   const handleFieldChange = (evt: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -32,7 +36,7 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
     });
   };
 
-  const handleSubmit = (evt: FormEvent<HTMLFormElement>) => {
+  const handleReviewFormSubmit = (evt: FormEvent<HTMLFormElement>) => {
     evt.preventDefault();
     setIsSubmitting(true);
     setSubmitError(null);
@@ -46,10 +50,7 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
     )
       .unwrap()
       .then(() => {
-        setFormData({
-          rating: 0,
-          review: '',
-        });
+        setFormData(INITIAL_FORM_DATA);
       })
       .catch(() => {
         setSubmitError('Failed to post review. Please try again.');
@@ -61,12 +62,12 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
 
   const isSubmitDisabled =
     isSubmitting ||
-    formData.rating === 0 ||
-    formData.review.length < 50 ||
-    formData.review.length > 300;
+    formData.rating === NO_RATING ||
+    formData.review.length < ReviewLength.Min ||
+    formData.review.length > ReviewLength.Max;
 
   return (
-    <form className="reviews__form form" action="#" method="post" onSubmit={handleSubmit}>
+    <form className="reviews__form form" action="#" method="post" onSubmit={handleReviewFormSubmit}>
       <label className="reviews__label form__label" htmlFor="review">Your review</label>
       <div className="reviews__rating-form form__rating">
         {RATING_STARS.map(({ value, title }) => (
@@ -107,7 +108,7 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
       )}
       <div className="reviews__button-wrapper">
         <p className="reviews__help">
-          To submit review please make sure to set <span className="reviews__star">rating</span> and describe your stay with at least <b className="reviews__text-amount">50 characters</b>.
+          To submit review please make sure to set <span className="reviews__star">rating</span> and describe your stay with at least <b className="reviews__text-amount">{ReviewLength.Min} characters</b>.
         </p>
         <button
           className="reviews__submit form__submit button"

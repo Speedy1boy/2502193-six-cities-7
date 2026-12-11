@@ -1,4 +1,5 @@
 import { createSlice } from '@reduxjs/toolkit';
+import { StatusCodes } from 'http-status-codes';
 import { NameSpace } from '../../const';
 import { OffersData } from '../../types/state';
 import {
@@ -103,8 +104,8 @@ export const offersData = createSlice({
       })
       .addCase(fetchOfferAction.rejected, (state, action) => {
         state.isCurrentOfferLoading = false;
-        state.isOfferNotFound = action.payload === 404;
-        state.isOfferLoadingFailed = action.payload !== 404;
+        state.isOfferNotFound = action.payload === StatusCodes.NOT_FOUND;
+        state.isOfferLoadingFailed = action.payload !== StatusCodes.NOT_FOUND;
       })
       .addCase(postCommentAction.fulfilled, (state, action) => {
         state.reviews.push(action.payload);

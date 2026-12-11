@@ -1,28 +1,37 @@
 import { memo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AppRoute, AuthorizationStatus } from '../../const';
+import { Link, generatePath, useNavigate } from 'react-router-dom';
+import {
+  AppRoute,
+  AuthorizationStatus,
+  CardImageSize,
+  CardType,
+  CardTypeName,
+  FavoriteStatus,
+} from '../../const';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { changeFavoriteStatusAction } from '../../store/api-actions';
 import { selectAuthorizationStatus } from '../../store/user-process/selectors';
 import { Offer } from '../../types/offer';
-import { capitalize } from '../../utils/format';
+import { capitalize, getRatingWidth } from '../../utils/format';
 
 type PlaceCardProps = {
   offer: Offer;
-  cardType?: 'cities' | 'near-places' | 'favorites';
+  cardType?: CardTypeName;
   onMouseEnter?: (id: string) => void;
   onMouseLeave?: () => void;
 };
 
 function PlaceCardComponent({
   offer,
-  cardType = 'cities',
+  cardType = CardType.Cities,
   onMouseEnter,
   onMouseLeave,
 }: PlaceCardProps): JSX.Element {
   const { id, title, type, price, isFavorite, isPremium, rating, previewImage } = offer;
-  const ratingWidth = `${Math.min(Math.round(rating), 5) * 20}%`;
-  const isFavorites = cardType === 'favorites';
+  const ratingWidth = getRatingWidth(rating);
+  const isFavorites = cardType === CardType.Favorites;
+  const imageSize = isFavorites ? CardImageSize.Favorites : CardImageSize.Default;
+  const offerLink = generatePath(AppRoute.Offer, { id });
 
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -37,16 +46,24 @@ function PlaceCardComponent({
     dispatch(
       changeFavoriteStatusAction({
         offerId: id,
-        status: isFavorite ? 0 : 1,
+        status: isFavorite ? FavoriteStatus.Removed : FavoriteStatus.Added,
       })
     );
+  };
+
+  const handleCardMouseEnter = () => {
+    onMouseEnter?.(id);
+  };
+
+  const handleCardMouseLeave = () => {
+    onMouseLeave?.();
   };
 
   return (
     <article
       className={`${cardType}__card place-card`}
-      onMouseEnter={() => onMouseEnter?.(id)}
-      onMouseLeave={() => onMouseLeave?.()}
+      onMouseEnter={handleCardMouseEnter}
+      onMouseLeave={handleCardMouseLeave}
     >
       {isPremium && (
         <div className="place-card__mark">
@@ -54,12 +71,12 @@ function PlaceCardComponent({
         </div>
       )}
       <div className={`${cardType}__image-wrapper place-card__image-wrapper`}>
-        <Link to={`/offer/${id}`}>
+        <Link to={offerLink}>
           <img
             className="place-card__image"
             src={previewImage}
-            width={isFavorites ? '150' : '260'}
-            height={isFavorites ? '110' : '200'}
+            width={imageSize.Width}
+            height={imageSize.Height}
             alt={title}
           />
         </Link>
@@ -92,7 +109,7 @@ function PlaceCardComponent({
           </div>
         </div>
         <h2 className="place-card__name">
-          <Link to={`/offer/${id}`}>{title}</Link>
+          <Link to={offerLink}>{title}</Link>
         </h2>
         <p className="place-card__type">{capitalize(type)}</p>
       </div>

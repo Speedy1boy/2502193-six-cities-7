@@ -30,10 +30,58 @@ export enum SortOption {
 }
 
 export enum NameSpace {
-  Data = 'DATA',
-  App = 'APP',
-  User = 'USER',
+  Data = 'data',
+  App = 'app',
+  User = 'user',
 }
+
+export enum FavoriteStatus {
+  Removed = 0,
+  Added = 1,
+}
+
+export const CardType = {
+  Cities: 'cities',
+  NearPlaces: 'near-places',
+  Favorites: 'favorites',
+} as const;
+
+export type CardTypeName = (typeof CardType)[keyof typeof CardType];
+
+export const Limit = {
+  OfferImages: 6,
+  NearbyOffers: 3,
+  Reviews: 10,
+} as const;
+
+export const ReviewLength = {
+  Min: 50,
+  Max: 300,
+} as const;
+
+export const RatingScale = {
+  Max: 5,
+  PercentPerStar: 20,
+} as const;
+
+export const MarkerSize = {
+  Width: 27,
+  Height: 39,
+} as const;
+
+export const MarkerIconUrl = {
+  Default: 'img/pin.svg',
+  Current: 'img/pin-active.svg',
+} as const;
+
+export const CardImageSize = {
+  Default: { Width: 260, Height: 200 },
+  Favorites: { Width: 150, Height: 110 },
+} as const;
+
+export const DATE_LOCALE = 'en-US';
+
+export const PASSWORD_PATTERN = /^(?=.*[a-zA-Z])(?=.*\d).+$/;
 
 export const CITIES: City[] = [
   {

@@ -17,6 +17,7 @@ import {
   selectIsOffersLoadingFailed,
 } from '../../store/offers-data/selectors';
 import { City } from '../../types/offer';
+import { sortOffers } from '../../utils/sort';
 
 function MainPage(): JSX.Element {
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -31,19 +32,7 @@ function MainPage(): JSX.Element {
   const isEmpty = currentOffers.length === 0;
 
   const sortedOffers = useMemo(
-    () =>
-      [...currentOffers].sort((a, b) => {
-        switch (currentSort) {
-          case SortOption.PriceLowToHigh:
-            return a.price - b.price;
-          case SortOption.PriceHighToLow:
-            return b.price - a.price;
-          case SortOption.TopRatedFirst:
-            return b.rating - a.rating;
-          default:
-            return 0;
-        }
-      }),
+    () => sortOffers(currentOffers, currentSort),
     [currentOffers, currentSort]
   );
 

@@ -1,8 +1,9 @@
-import axios, { AxiosInstance, InternalAxiosRequestConfig, AxiosResponse, AxiosError } from 'axios';
+import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import { getToken } from './token';
 
 const BACKEND_URL = 'https://14.design.htmlacademy.pro/six-cities';
 const REQUEST_TIMEOUT = 5000;
+const TOKEN_HEADER_NAME = 'X-Token';
 
 export const createAPI = (): AxiosInstance => {
   const api = axios.create({
@@ -15,18 +16,11 @@ export const createAPI = (): AxiosInstance => {
       const token = getToken();
 
       if (token && config.headers) {
-        config.headers['x-token'] = token;
+        config.headers[TOKEN_HEADER_NAME] = token;
       }
 
       return config;
     },
-  );
-
-  api.interceptors.response.use(
-    (response: AxiosResponse) => response,
-    (error: AxiosError) => {
-      throw error;
-    }
   );
 
   return api;
